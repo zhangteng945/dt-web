@@ -68,7 +68,7 @@
     }
     .check input { width: auto; }
     .check label { margin: 0; color: var(--ink); }
-    button#start {
+    button#start, button#gateLogin {
       margin-top: 16px;
       width: 100%;
       border: 0;
@@ -80,8 +80,8 @@
       font-weight: 600;
       cursor: pointer;
     }
-    button#start:hover { background: var(--accent-2); }
-    button#start:disabled { opacity: 0.55; cursor: not-allowed; }
+    button#start:hover, button#gateLogin:hover { background: var(--accent-2); }
+    button#start:disabled, button#gateLogin:disabled { opacity: 0.55; cursor: not-allowed; }
     .status {
       border-radius: 10px;
       padding: 10px 12px;
@@ -120,7 +120,12 @@
       font: inherit;
       cursor: pointer;
     }
-    a.btn[hidden], button[hidden] { display: none; }
+    a.btn[hidden], button[hidden], #gate[hidden], #app[hidden], #gateApiWrap[hidden] { display: none; }
+    button.btn.ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--line);
+    }
     .lora-list { display: grid; gap: 8px; margin-top: 6px; }
     .lora-row {
       display: grid;
@@ -135,12 +140,6 @@
     .lora-row input[type=checkbox] { width: auto; }
     .lora-row .name { font-size: 14px; word-break: break-word; }
     .lora-row .ver { display: block; font-size: 11px; color: var(--muted); }
-    details.settings { margin-top: 4px; }
-    details.settings summary {
-      cursor: pointer;
-      color: var(--muted);
-      font-size: 13px;
-    }
   </style>
 </head>
 <body>
@@ -149,119 +148,122 @@
     <p>页面可以公开。出图走家里 Mac 的中转，需要出图密码。一次一张，大约 4–8 分钟。</p>
   </header>
   <main>
-    <section>
-      <h2>出图参数</h2>
-      <label for="prompt">提示词</label>
-      <textarea id="prompt" rows="6" enterkeyhint="enter" autocapitalize="sentences" placeholder="在这里写提示词"></textarea>
-      <label for="negative">负面词</label>
-      <textarea id="negative" rows="3" enterkeyhint="enter" autocapitalize="sentences" placeholder="可留空"></textarea>
-      <label for="model">模型</label>
-      <select id="model">
-        <option value="">连接本机后加载</option>
-      </select>
-      <label>LoRA（可多选，强度可调）</label>
-      <div id="lora-list" class="lora-list">
-        <p class="hint" id="lora-empty">连接本机后会列出已安装的 LoRA。</p>
-      </div>
-      <label for="size">尺寸</label>
-      <select id="size">
-        <option value="832x1216" selected>832 × 1216（竖图）</option>
-        <option value="1216x832">1216 × 832（横图）</option>
-        <option value="1024x1024">1024 × 1024（正方形）</option>
-        <option value="512x768">512 × 768</option>
-        <option value="768x512">768 × 512</option>
-        <option value="512x512">512 × 512</option>
-      </select>
-      <div class="row3">
-        <div>
-          <label for="steps">步数</label>
-          <input id="steps" type="number" min="1" max="50" step="1" value="8">
-        </div>
-        <div>
-          <label for="guidance">引导强度</label>
-          <input id="guidance" type="number" min="0" max="20" step="0.1" value="1">
-        </div>
-        <div>
-          <label for="shift">Shift</label>
-          <input id="shift" type="number" min="0" max="20" step="0.1" value="3">
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label for="sampler">采样器</label>
-          <select id="sampler">
-            <option value="UniPC Trailing" selected>UniPC Trailing</option>
-            <option value="Euler A Trailing">Euler A Trailing</option>
-            <option value="Euler Trailing">Euler Trailing</option>
-            <option value="Euler A">Euler A</option>
-            <option value="DDIM">DDIM</option>
-            <option value="PLMS">PLMS</option>
-            <option value="DPM++ 2M Karras">DPM++ 2M Karras</option>
-            <option value="DPM++ SDE Karras">DPM++ SDE Karras</option>
-            <option value="TCD">TCD</option>
-            <option value="LCM">LCM</option>
-          </select>
-        </div>
-        <div>
-          <label for="seed">种子（可留空）</label>
-          <input id="seed" type="number" min="0" step="1" placeholder="随机">
-        </div>
-      </div>
-      <div class="check">
-        <input id="rds" type="checkbox">
-        <label for="rds">分辨率相关 Shift（RDS）</label>
+    <section id="gate">
+      <h2>登录</h2>
+      <div id="gateApiWrap" hidden>
+        <label for="apiBase">接口地址</label>
+        <input id="apiBase" type="url" spellcheck="false" autocomplete="off" placeholder="例如 http://公网IP:7870">
+        <p class="hint">在 GitHub Pages 上打开时，请填家里已经做了端口映射的中转地址。浏览器不允许 HTTPS 页面去调用 HTTP 接口，若遇到混合内容拦截，请直接打开中转地址上的本页。</p>
       </div>
       <label for="dtPassword">出图密码</label>
-      <input id="dtPassword" type="password" autocomplete="off" spellcheck="false" placeholder="静态密码，或一条一次性密码">
+      <input id="dtPassword" type="password" autocomplete="current-password" spellcheck="false" placeholder="静态密码，或一条一次性密码">
       <p class="hint">静态密码可反复用。一次性密码每条只能成功出一次图；参数不对或正忙被拒时不会作废。密码只存在你这个浏览器里，不会写进网页。</p>
-      <button id="mintOtp" class="btn" type="button">领取一次性密码</button>
-      <button id="start" type="button">开始出图</button>
-      <p class="hint">Mac 不要休眠，Draw Things 的 API Server 保持开启。本机一次只能出一张。公网端口映射走的是 HTTP，密码会以明文传到家里 Mac。</p>
+      <button id="gateLogin" type="button">进入</button>
+      <div id="gateStatus" class="status">请先登录后再出图。</div>
     </section>
-    <section>
-      <h2>状态与预览</h2>
-      <div id="status" class="status">正在检查连接…</div>
-      <div class="preview-wrap" id="previewWrap">
-        <div class="placeholder" id="placeholder">还没有图片</div>
-        <img id="preview" alt="出图预览" hidden>
-      </div>
-      <a id="download" class="btn" hidden href="#">保存图片</a>
-    </section>
-    <section>
-      <details class="settings">
-        <summary>连接设置</summary>
-        <label for="apiBase">接口地址</label>
-        <input id="apiBase" type="url" spellcheck="false" autocomplete="off">
-        <p class="hint">在这台机子上打开本页时，默认用当前地址。GitHub Pages 上打开时，请填家里 Mac 映射出来的公网地址，例如 http://公网IP:7870 。也可用 ?api= 覆盖，并会记在本机浏览器里。</p>
-        <button id="saveApi" class="btn" type="button">保存并重新连接</button>
-      </details>
-    </section>
+    <div id="app" hidden>
+      <section>
+        <h2>出图参数</h2>
+        <label for="prompt">提示词</label>
+        <textarea id="prompt" rows="6" enterkeyhint="enter" autocapitalize="sentences" placeholder="在这里写提示词"></textarea>
+        <label for="negative">负面词</label>
+        <textarea id="negative" rows="3" enterkeyhint="enter" autocapitalize="sentences" placeholder="可留空"></textarea>
+        <label for="model">模型</label>
+        <select id="model">
+          <option value="">连接本机后加载</option>
+        </select>
+        <label>LoRA（可多选，强度可调；只显示与当前模型匹配的）</label>
+        <div id="lora-list" class="lora-list">
+          <p class="hint" id="lora-empty">选择模型后会列出匹配的 LoRA。</p>
+        </div>
+        <label for="size">尺寸</label>
+        <select id="size">
+          <option value="832x1216" selected>832 × 1216（竖图）</option>
+          <option value="1216x832">1216 × 832（横图）</option>
+          <option value="1024x1024">1024 × 1024（正方形）</option>
+          <option value="512x768">512 × 768</option>
+          <option value="768x512">768 × 512</option>
+          <option value="512x512">512 × 512</option>
+        </select>
+        <div class="row3">
+          <div>
+            <label for="steps">步数</label>
+            <input id="steps" type="number" min="1" max="50" step="1" value="8">
+          </div>
+          <div>
+            <label for="guidance">引导强度</label>
+            <input id="guidance" type="number" min="0" max="20" step="0.1" value="1">
+          </div>
+          <div>
+            <label for="shift">Shift</label>
+            <input id="shift" type="number" min="0" max="20" step="0.1" value="3">
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="sampler">采样器</label>
+            <select id="sampler">
+              <option value="UniPC Trailing" selected>UniPC Trailing</option>
+              <option value="Euler A Trailing">Euler A Trailing</option>
+              <option value="Euler Trailing">Euler Trailing</option>
+              <option value="Euler A">Euler A</option>
+              <option value="DDIM">DDIM</option>
+              <option value="PLMS">PLMS</option>
+              <option value="DPM++ 2M Karras">DPM++ 2M Karras</option>
+              <option value="DPM++ SDE Karras">DPM++ SDE Karras</option>
+              <option value="TCD">TCD</option>
+              <option value="LCM">LCM</option>
+            </select>
+          </div>
+          <div>
+            <label for="seed">种子（可留空）</label>
+            <input id="seed" type="number" min="0" step="1" placeholder="随机">
+          </div>
+        </div>
+        <div class="check">
+          <input id="rds" type="checkbox">
+          <label for="rds">分辨率相关 Shift（RDS）</label>
+        </div>
+        <button id="mintOtp" class="btn" type="button">领取一次性密码</button>
+        <button id="start" type="button">开始出图</button>
+        <p class="hint">Mac 不要休眠，Draw Things 的 API Server 保持开启。本机一次只能出一张。离开或刷新后，只要中转还在跑，仍可回来取回正在进行或刚完成的出图。公网端口映射走的是 HTTP，密码会以明文传到家里 Mac。</p>
+      </section>
+      <section>
+        <h2>状态与预览</h2>
+        <div id="status" class="status">已登录。</div>
+        <div class="preview-wrap" id="previewWrap">
+          <div class="placeholder" id="placeholder">还没有图片</div>
+          <img id="preview" alt="出图预览" hidden>
+        </div>
+        <a id="download" class="btn" hidden href="#">保存图片</a>
+      </section>
+      <section>
+        <button id="logout" class="btn ghost" type="button">退出登录</button>
+      </section>
+    </div>
   </main>
   <script>
-    // 公开页面里不要写提示词、LoRA 名或密钥。只保留接口根地址这一处常量。
+    // 公开页面里不要写提示词、LoRA 名或密钥。
     const DEFAULT_API_BASE = "";
     const LS_KEY = "dt-web-api-base";
     const LS_PW = "dt-web-password";
-    const FETCH_TIMEOUT_MS = 20 * 60 * 1000;
+    const FETCH_TIMEOUT_MS = 60 * 1000;
+    const POLL_MS = 1500;
 
     const $ = (id) => document.getElementById(id);
     let tickTimer = null;
-    let startedAt = 0;
+    let pollTimer = null;
     let lastBlobUrl = "";
+    let allLoras = [];
+    let activeJobId = "";
+    let shownImageJobId = "";
+
+    function isPagesHost() {
+      return location.hostname === "zhangteng945.github.io";
+    }
 
     function normalizeBase(value) {
       return String(value || "").trim().replace(/\/+$/, "");
-    }
-
-    function defaultBaseForHere() {
-      const host = location.hostname;
-      if (host === "zhangteng945.github.io") {
-        return DEFAULT_API_BASE;
-      }
-      if (host.endsWith(".tail349cac.ts.net")) {
-        return "https://macbook-pro.tail349cac.ts.net/dt";
-      }
-      return location.origin;
     }
 
     function getApiBase() {
@@ -271,22 +273,34 @@
         try { localStorage.setItem(LS_KEY, v); } catch (e) {}
         return v;
       }
-      try {
-        const saved = localStorage.getItem(LS_KEY);
-        if (saved && saved.trim()) return normalizeBase(saved);
-      } catch (e) {}
-      return defaultBaseForHere();
+      if (isPagesHost()) {
+        try {
+          const saved = localStorage.getItem(LS_KEY);
+          if (saved && saved.trim()) return normalizeBase(saved);
+        } catch (e) {}
+        return DEFAULT_API_BASE;
+      }
+      return location.origin;
     }
 
     function setApiBase(value) {
       const v = normalizeBase(value) || DEFAULT_API_BASE;
       try { localStorage.setItem(LS_KEY, v); } catch (e) {}
-      $("apiBase").value = v;
+      const el = $("apiBase");
+      if (el) el.value = v;
       return v;
     }
 
     function setStatus(text, cls) {
       const el = $("status");
+      if (!el) return;
+      el.textContent = text;
+      el.className = "status" + (cls ? " " + cls : "");
+    }
+
+    function setGateStatus(text, cls) {
+      const el = $("gateStatus");
+      if (!el) return;
       el.textContent = text;
       el.className = "status" + (cls ? " " + cls : "");
     }
@@ -331,8 +345,22 @@
       return m + " 分 " + String(s).padStart(2, "0") + " 秒";
     }
 
+    function jobElapsedText(job) {
+      if (!job) return "";
+      if (job.elapsed != null && (job.status === "done" || job.status === "error")) {
+        return formatElapsed(Number(job.elapsed) * 1000);
+      }
+      if (job.started_at) {
+        const t = Date.parse(job.started_at);
+        if (!isNaN(t)) return formatElapsed(Date.now() - t);
+      }
+      if (job.elapsed != null) return formatElapsed(Number(job.elapsed) * 1000);
+      return "";
+    }
+
     async function fetchJson(path, options) {
       const base = getApiBase();
+      if (!base) throw new Error("missing-api-base");
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
       try {
@@ -379,11 +407,18 @@
         const opt = document.createElement("option");
         opt.value = m.file;
         opt.textContent = m.label && m.label !== m.file ? (m.label + "（" + m.file + "）") : m.file;
+        if (m.lora_version) opt.dataset.loraVersion = m.lora_version;
         sel.appendChild(opt);
       });
       const files = models.map((m) => m.file);
       if (current && files.includes(current)) sel.value = current;
       else if (files.includes("z_image_turbo_1.0_q6p.ckpt")) sel.value = "z_image_turbo_1.0_q6p.ckpt";
+    }
+
+    function selectedModelLoraVersion() {
+      const sel = $("model");
+      const opt = sel && sel.selectedOptions && sel.selectedOptions[0];
+      return (opt && opt.dataset.loraVersion) || "";
     }
 
     function fillLoras(loras) {
@@ -393,7 +428,9 @@
         const p = document.createElement("p");
         p.className = "hint";
         p.id = "lora-empty";
-        p.textContent = "本机没有读到 LoRA。";
+        p.textContent = $("model").value
+          ? "当前模型没有匹配的 LoRA。"
+          : "选择模型后会列出匹配的 LoRA。";
         box.appendChild(p);
         return;
       }
@@ -428,6 +465,12 @@
       });
     }
 
+    function fillLorasForModel() {
+      const ver = selectedModelLoraVersion();
+      const list = ver ? (allLoras || []).filter((lora) => lora && lora.version === ver) : [];
+      fillLoras(list);
+    }
+
     function selectedLoras() {
       return Array.from(document.querySelectorAll("#lora-list .lora-row")).flatMap((row) => {
         const cb = row.querySelector('input[type="checkbox"]');
@@ -437,44 +480,80 @@
       });
     }
 
-    async function connect() {
-      $("apiBase").value = getApiBase();
-      setStatus("正在检查连接…", "queued");
-      try {
-        const { res, data } = await fetchJson("/api/meta");
-        if (res.status === 401) {
-          setStatus((data && data.error) || "密码不对或未填写。", "error");
-          return;
-        }
-        if (!res.ok || !data) {
-          setStatus(unreachableMessage(), "error");
-          return;
-        }
-        fillModels(data.models || [], data.current);
-        fillLoras(data.loras || []);
-        fillSamplers(data.samplers || []);
-        const bits = [];
-        if (!data.draw_things) {
-          bits.push("已连上代理，但 Draw Things 接口没开。请在 Mac 上打开 Draw Things 并开启 API Server。");
-          setStatus(bits.join("\n"), "error");
-          return;
-        }
+    function showGate(msg, cls) {
+      $("gate").hidden = false;
+      $("app").hidden = true;
+      $("gateApiWrap").hidden = !isPagesHost();
+      if (isPagesHost()) $("apiBase").value = getApiBase();
+      stopTick();
+      stopPoll();
+      if (msg) setGateStatus(msg, cls);
+    }
+
+    function showApp() {
+      $("gate").hidden = true;
+      $("app").hidden = false;
+    }
+
+    function enterApp(data) {
+      allLoras = Array.isArray(data.loras) ? data.loras : [];
+      fillModels(data.models || [], data.current);
+      fillLorasForModel();
+      fillSamplers(data.samplers || []);
+      showApp();
+      const bits = [];
+      if (!data.draw_things) {
+        bits.push("已登录，但 Draw Things 接口没开。请在 Mac 上打开 Draw Things 并开启 API Server。");
+        setStatus(bits.join("\n"), "error");
+      } else {
         bits.push("已连上家里的 Mac，可以出图。");
         if (data.current) bits.push("当前模型：" + data.current);
         if (data.busy && data.busy_reason) bits.push(data.busy_reason);
         setStatus(bits.join("\n"), data.busy ? "queued" : "success");
+      }
+      restoreJob();
+    }
+
+    async function tryEnter(fromUser) {
+      if (isPagesHost()) {
+        const typed = $("apiBase").value;
+        if (typed) setApiBase(typed);
+        if (!getApiBase()) {
+          showGate("请先填写家里的中转地址。", "error");
+          return false;
+        }
+      }
+      const pw = getPassword();
+      if (!pw) {
+        showGate(fromUser ? "请填写出图密码。" : "请填写静态密码，或一条还未用过的一次性密码。", fromUser ? "error" : "");
+        return false;
+      }
+      setPassword(pw);
+      setGateStatus("正在验证…", "queued");
+      try {
+        const { res, data } = await fetchJson("/api/meta");
+        if (!res) {
+          showGate(unreachableMessage(), "error");
+          return false;
+        }
+        if (res.status === 401) {
+          showGate((data && data.error) || "密码不对或未填写。", "error");
+          return false;
+        }
+        if (!res.ok || !data) {
+          showGate((data && data.error) || unreachableMessage(), "error");
+          return false;
+        }
+        enterApp(data);
+        return true;
       } catch (err) {
-        setStatus(unreachableMessage(), "error");
+        showGate(unreachableMessage(), "error");
+        return false;
       }
     }
 
-    function showImage(b64, mime, seed) {
+    function showBlob(blob, mime, seed, jobId) {
       if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const type = mime || "image/png";
-      const blob = new Blob([bytes], { type });
       lastBlobUrl = URL.createObjectURL(blob);
       const img = $("preview");
       $("placeholder").hidden = true;
@@ -483,8 +562,38 @@
       const dl = $("download");
       dl.hidden = false;
       dl.href = lastBlobUrl;
-      const ext = type.indexOf("jpeg") >= 0 ? "jpg" : "png";
+      const type = mime || blob.type || "image/png";
+      const ext = type.indexOf("jpeg") >= 0 || type.indexOf("jpg") >= 0 ? "jpg" : "png";
       dl.setAttribute("download", "dt-" + (seed != null ? seed : Date.now()) + "." + ext);
+      if (jobId) shownImageJobId = jobId;
+    }
+
+    function showImage(b64, mime, seed, jobId) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const type = mime || "image/png";
+      showBlob(new Blob([bytes], { type }), type, seed, jobId);
+    }
+
+    async function showJobImage(job) {
+      if (!job || !job.has_image || !job.id) return;
+      if (shownImageJobId === job.id && $("preview") && !$("preview").hidden) return;
+      const base = getApiBase();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+      try {
+        const res = await fetch(base + "/api/job/" + encodeURIComponent(job.id) + "/image", {
+          headers: authHeaders(),
+          signal: ctrl.signal
+        });
+        if (!res.ok) return;
+        const blob = await res.blob();
+        showBlob(blob, job.mime || blob.type, job.seed, job.id);
+      } catch (e) {
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     function stopTick() {
@@ -492,6 +601,81 @@
         clearInterval(tickTimer);
         tickTimer = null;
       }
+    }
+
+    function stopPoll() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    function setRunningUi(job) {
+      const elapsed = jobElapsedText(job) || "0 秒";
+      setStatus("正在出图… 已等待 " + elapsed + "。本机大约需要 4–8 分钟。离开或刷新后也可以回来继续查看。", "running");
+      $("start").disabled = true;
+    }
+
+    function applyJob(job, isCurrent) {
+      if (!job) return;
+      if (job.status === "queued" || job.status === "running") {
+        activeJobId = job.id || "";
+        setRunningUi(job);
+        startPoll();
+        return;
+      }
+      activeJobId = "";
+      $("start").disabled = false;
+      stopTick();
+      const elapsed = jobElapsedText(job);
+      const seed = job.seed != null ? job.seed : null;
+      if (job.status === "done" && job.has_image) {
+        showJobImage(job);
+        setStatus("已完成" + (elapsed ? "，用时 " + elapsed : "") + (seed != null ? "，种子 " + seed : "") + "。", "success");
+      } else if (job.status === "done") {
+        setStatus("出图已结束" + (elapsed ? "，用时 " + elapsed : "") + "，但接口没有返回图片。不会从本机相册代为读取。" + (seed != null ? " 种子 " + seed + "。" : ""), "error");
+      } else if (job.status === "error") {
+        setStatus((job.error || "出图失败。") + (elapsed ? " 用时 " + elapsed + "。" : ""), "error");
+      }
+    }
+
+    async function refreshJob() {
+      try {
+        const { res, data } = await fetchJson("/api/job");
+        if (!res || res.status === 401) {
+          if (res && res.status === 401) {
+            showGate((data && data.error) || "密码已失效，请重新登录。", "error");
+          }
+          return;
+        }
+        if (!res.ok || !data) return;
+        const current = data.current;
+        const last = data.last || data.job;
+        if (current && (current.status === "running" || current.status === "queued")) {
+          applyJob(current, true);
+          return;
+        }
+        stopPoll();
+        if (current && (current.status === "done" || current.status === "error")) {
+          applyJob(current, true);
+        } else if (last) {
+          applyJob(last, false);
+        } else {
+          activeJobId = "";
+          $("start").disabled = false;
+        }
+      } catch (e) {
+        // Keep polling if a running job may still be finishing.
+      }
+    }
+
+    function startPoll() {
+      if (pollTimer) return;
+      pollTimer = setInterval(refreshJob, POLL_MS);
+    }
+
+    async function restoreJob() {
+      await refreshJob();
     }
 
     async function startJob() {
@@ -522,23 +706,31 @@
       };
       setPassword(getPassword());
       $("start").disabled = true;
-      startedAt = Date.now();
-      const tick = () => {
-        setStatus("正在出图… 已等待 " + formatElapsed(Date.now() - startedAt) + "。本机大约需要 4–8 分钟，请不要锁屏。", "running");
-      };
-      tick();
-      stopTick();
-      tickTimer = setInterval(tick, 1000);
+      setStatus("正在提交出图任务…", "queued");
       try {
         const { res, data } = await fetchJson("/api/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body)
         });
-        stopTick();
-        const elapsed = data && data.elapsed != null ? formatElapsed(data.elapsed * 1000) : formatElapsed(Date.now() - startedAt);
         if (!res) {
+          $("start").disabled = false;
           setStatus(unreachableMessage(), "error");
+          return;
+        }
+        if (res.status === 202 || (data && data.accepted && data.job_id)) {
+          activeJobId = (data && (data.job_id || (data.job && data.job.id))) || "";
+          applyJob((data && data.job) || { id: activeJobId, status: "running", started_at: data && data.started_at }, true);
+          startPoll();
+          refreshJob();
+          return;
+        }
+        if (data && data.has_image && data.image) {
+          const seed = data.seed != null ? data.seed : data.request_seed;
+          const elapsed = data.elapsed != null ? formatElapsed(data.elapsed * 1000) : "";
+          showImage(data.image, data.mime, seed);
+          setStatus("已完成" + (elapsed ? "，用时 " + elapsed : "") + (seed != null ? "，种子 " + seed : "") + "。", "success");
+          $("start").disabled = false;
           return;
         }
         if (!res.ok) {
@@ -548,33 +740,41 @@
           } else {
             setStatus(msg, "error");
           }
+          $("start").disabled = false;
           return;
         }
-        const seed = data && (data.seed != null ? data.seed : data.request_seed);
-        if (data && data.has_image && data.image) {
-          showImage(data.image, data.mime, seed);
-          setStatus("已完成，用时 " + elapsed + (seed != null ? "，种子 " + seed : "") + "。", "success");
-        } else {
-          setStatus("出图请求已结束，用时 " + elapsed + "，但接口没有返回图片。不会从本机相册代为读取。" + (seed != null ? " 种子 " + seed + "。" : ""), "error");
-        }
+        setStatus((data && data.error) || "出图请求已提交，但没有返回任务编号。请稍后刷新查看。", "error");
+        $("start").disabled = false;
+        restoreJob();
       } catch (err) {
-        stopTick();
         if (err && err.name === "AbortError") {
-          setStatus("等待超时。请确认：Mac 未开机 / Tailscale 未连上 / Draw Things 未开。若 Mac 仍在出图，请到本机查看。", "error");
+          setStatus("提交超时。若任务已在本机开始，请稍后回来查看。", "error");
+          restoreJob();
         } else {
           setStatus(unreachableMessage(), "error");
+          $("start").disabled = false;
         }
-      } finally {
-        stopTick();
-        $("start").disabled = false;
       }
     }
 
     $("start").addEventListener("click", startJob);
-    $("dtPassword").addEventListener("change", () => setPassword(getPassword()));
+    $("model").addEventListener("change", fillLorasForModel);
+    $("gateLogin").addEventListener("click", () => tryEnter(true));
+    $("dtPassword").addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        tryEnter(true);
+      }
+    });
+    $("logout").addEventListener("click", () => {
+      stopTick();
+      stopPoll();
+      setPassword("");
+      showGate("已退出。请重新填写出图密码。", "");
+    });
     $("mintOtp").addEventListener("click", async () => {
       if (!getPassword()) {
-        setStatus("请先填写静态密码，才能领取一次性密码。", "error");
+        setStatus("请先登录后再领取一次性密码。", "error");
         return;
       }
       setStatus("正在领取一次性密码…", "queued");
@@ -597,14 +797,17 @@
         setStatus(unreachableMessage(), "error");
       }
     });
-    $("saveApi").addEventListener("click", () => {
-      setPassword(getPassword());
-      setApiBase($("apiBase").value);
-      connect();
-    });
+
     loadPassword();
-    $("apiBase").value = getApiBase();
-    connect();
+    if (isPagesHost()) {
+      $("gateApiWrap").hidden = false;
+      $("apiBase").value = getApiBase();
+    }
+    if (getPassword() && (!isPagesHost() || getApiBase())) {
+      tryEnter(false);
+    } else {
+      showGate("请填写静态密码，或一条还未用过的一次性密码。", "");
+    }
   </script>
 </body>
 </html>
