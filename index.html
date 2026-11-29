@@ -257,6 +257,8 @@
     let allLoras = [];
     let activeJobId = "";
     let shownImageJobId = "";
+    let shownPreviewRev = "";
+    let runningJob = null;
 
     function isPagesHost() {
       return location.hostname === "zhangteng945.github.io";
@@ -306,7 +308,7 @@
     }
 
     function unreachableMessage() {
-      return "连不上接口。请确认：Mac 未开机 / 接口地址不对或端口没映射 / Draw Things 未开。";
+      return "连不上接口。请确认：Mac 未开机 / 接口地址不对、端口没通或 Tailscale 未连接 / Draw Things 未开。";
     }
 
     function getPassword() {
@@ -552,20 +554,26 @@
       }
     }
 
-    function showBlob(blob, mime, seed, jobId) {
+    function showBlob(blob, mime, seed, jobId, opts) {
       if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
       lastBlobUrl = URL.createObjectURL(blob);
       const img = $("preview");
       $("placeholder").hidden = true;
       img.hidden = false;
       img.src = lastBlobUrl;
+      const isPreview = opts && opts.preview;
       const dl = $("download");
-      dl.hidden = false;
-      dl.href = lastBlobUrl;
       const type = mime || blob.type || "image/png";
-      const ext = type.indexOf("jpeg") >= 0 || type.indexOf("jpg") >= 0 ? "jpg" : "png";
-      dl.setAttribute("download", "dt-" + (seed != null ? seed : Date.now()) + "." + ext);
-      if (jobId) shownImageJobId = jobId;
+      if (isPreview) {
+        dl.hidden = true;
+        dl.removeAttribute("href");
+      } else {
+        dl.hidden = false;
+        dl.href = lastBlobUrl;
+        const ext = type.indexOf("jpeg") >= 0 || type.indexOf("jpg") >= 0 ? "jpg" : "png";
+        dl.setAttribute("download", "dt-" + (seed != null ? seed : Date.now()) + "." + ext);
+        if (jobId) shownImageJobId = jobId;
+      }
     }
 
     function showImage(b64, mime, seed, jobId) {
@@ -608,22 +616,99 @@
         clearInterval(pollTimer);
         pollTimer = null;
       }
+      stopTick();
+    }
+
+    function runningStatusText(job) {
+      const elapsed = jobElapsedText(job) || "0 秒";
+      const total = job && job.steps != null ? Number(job.steps) : NaN;
+      const step = job && job.current_step != null ? Number(job.current_step) : NaN;
+      let msg = "正在出图…";
+      if (!isNaN(step) && !isNaN(total) && total > 0) {
+        msg += " 第 " + step + " / " + total + " 步，已等待 " + elapsed + "。";
+      } else {
+        msg += " 已等待 " + elapsed + "。";
+      }
+      msg += " 本机大约需要 4–8 分钟。离开或刷新后也可以回来继续查看。";
+      return msg;
+    }
+
+    function startTick() {
+      if (tickTimer) return;
+      tickTimer = setInterval(function () {
+        if (runningJob && (runningJob.status === "queued" || runningJob.status === "running")) {
+          setStatus(runningStatusText(runningJob), "running");
+        }
+      }, 500);
+    }
+
+    function clearPreviewForJob(job) {
+      const ph = $("placeholder");
+      const img = $("preview");
+      const dl = $("download");
+      shownPreviewRev = "";
+      shownImageJobId = "";
+      if (img) {
+        img.hidden = true;
+        img.removeAttribute("src");
+      }
+      if (dl) {
+        dl.hidden = true;
+        dl.removeAttribute("href");
+      }
+      if (ph) {
+        ph.hidden = false;
+        ph.textContent = "出图中，过程预览会在可用时显示";
+      }
+      if (lastBlobUrl) {
+        URL.revokeObjectURL(lastBlobUrl);
+        lastBlobUrl = "";
+      }
+    }
+
+    async function showJobPreview(job) {
+      if (!job || !job.has_preview || !job.id) return;
+      const rev = job.preview_updated_at || "";
+      if (shownPreviewRev && shownPreviewRev === rev && $("preview") && !$("preview").hidden) return;
+      const base = getApiBase();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+      try {
+        const qs = rev ? ("?v=" + encodeURIComponent(rev)) : ("?t=" + Date.now());
+        const res = await fetch(base + "/api/job/" + encodeURIComponent(job.id) + "/preview" + qs, {
+          headers: authHeaders(),
+          signal: ctrl.signal
+        });
+        if (!res.ok) return;
+        const blob = await res.blob();
+        showBlob(blob, job.preview_mime || blob.type || "image/png", job.seed, job.id, { preview: true });
+        shownPreviewRev = rev || String(Date.now());
+      } catch (e) {
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     function setRunningUi(job) {
-      const elapsed = jobElapsedText(job) || "0 秒";
-      setStatus("正在出图… 已等待 " + elapsed + "。本机大约需要 4–8 分钟。离开或刷新后也可以回来继续查看。", "running");
+      runningJob = job;
+      if (job && job.id && job.id !== activeJobId) {
+        clearPreviewForJob(job);
+      }
+      setStatus(runningStatusText(job), "running");
       $("start").disabled = true;
+      startTick();
+      if (job && job.has_preview) showJobPreview(job);
     }
 
     function applyJob(job, isCurrent) {
       if (!job) return;
       if (job.status === "queued" || job.status === "running") {
-        activeJobId = job.id || "";
         setRunningUi(job);
+        activeJobId = job.id || "";
         startPoll();
         return;
       }
+      runningJob = null;
       activeJobId = "";
       $("start").disabled = false;
       stopTick();
@@ -706,6 +791,10 @@
       };
       setPassword(getPassword());
       $("start").disabled = true;
+      runningJob = null;
+      activeJobId = "";
+      clearPreviewForJob({});
+      $("placeholder").textContent = "正在提交出图任务…";
       setStatus("正在提交出图任务…", "queued");
       try {
         const { res, data } = await fetchJson("/api/generate", {
